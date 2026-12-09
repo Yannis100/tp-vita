@@ -22,7 +22,7 @@ values below are a transcription of `applyPresetClassic()` (preset.cpp:13-26), n
 
 `AuroraSetViewportPolicy(AURORA_VIEWPORT_FIT)` is the remaining line of applyPresetClassic(); it is
 runtime-only and not a config var. The viewport it requests is the one our port already uses
-(HANDOVER §3.5 / §5.2), so the two builds are compared at the same geometry.
+(PLAN §3d.3 / §5.2), so the two builds are compared at the same geometry.
 
 Enums are written as integers because that is how `dumpToJson` serialises them
 (`dusk/settings.h:13-23`, `:64-68`).
@@ -100,7 +100,7 @@ def main() -> int:
             print(f"{args.config}: top level is not an object", file=sys.stderr)
             return 1
 
-    # Their Vita build's disc path lives under its own data dir (HANDOVER §7.4b). Keep an existing
+    # Their Vita build's disc path lives under its own data dir (PLAN §7.4b). Keep an existing
     # value: it may already point somewhere that works.
     if not args.no_iso_path and not config.get("backend.isoPath"):
         config["backend.isoPath"] = "ux0:data/dusklight/Zelda.iso"

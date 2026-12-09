@@ -1473,20 +1473,27 @@ void decode_worker_main() {
 // host harness, the marker file for a console run.
 bool decode_worker_allowed() {
   static const bool allowed = [] {
-    // OFF BY DEFAULT, and this is the important line in this file. HANDOVER 7.22 measured the overlap on
-    // a corrected benchmark (47,200 draws, 393 per frame, byte-identical recorded frame each iteration):
-    //   worker off  median 48.2 ms      worker on  median 56.2 ms      = 16 % SLOWER
-    // with a rendezvous of only 0.1 % of the frame and 0.17 % of draws ever blocking. The mechanism
-    // works -- decode left the critical path, which is what it was built to do -- but it costs more
-    // than it saves, because on that frame decode is only 11 % of the time while the hand-off and a
-    // second runnable thread on a 16-thread llvmpipe rasteriser cost more than 11 %.
+    // OFF BY DEFAULT, and the reason is NOT that the worker loses. That was §7.22's conclusion and
+    // §7.25 overturned it, so the numbers here are the current ones.
     //
-    // It is kept behind a flag rather than deleted because the proxy is not the target. The Vita is a
-    // quad-core Cortex-A9 and a game may use three cores (the 4th is reserved for system tasks;
-    // CapUnlocker can release it), so a spare core exists here -- but it is ONE contended core, not the
-    // fifteen idle ones this host has, and the point of the console number is that decode is 37-43 % of
-    // a real frame there (7.20/7.21) rather than the 11 % measured on the benchmark. What would settle
-    // it is one run on hardware with the flag on and off. Until then this is not shipped behaviour.
+    // §7.22, per-draw hand-off: worker off median 48.2 ms, worker on 56.2 ms -- 16 % SLOWER, with a
+    // rendezvous of only 0.1 % of the frame. The overlap itself worked; the hand-off did not.
+    // §7.25, the same code with the release coarsened to a stride of 16: ~3 % FASTER, faster in all
+    // four interleaved rounds. The per-draw release had been 24-29 % of the frame over 47,200 calls,
+    // nearly all of them wake-ups of a parked worker.
+    //
+    // So the flag is off because the win is small and unconfirmed on the target, not because the idea
+    // failed: 3 % is measured on an llvmpipe host where decode is 11 % of the frame, while on a
+    // Cortex-A9 decode is 37-43 % of it (§7.20/§7.21) and there is a real second core. One console
+    // A/B with the file below settles it.
+    //
+    // The other half of Rank 1 -- frame overlap, letting the main thread start the next frame's
+    // simulation while the worker drains -- is NOT built, and the measurement says why. A frame can
+    // only be overlapped if its CPU front-end is a large enough share to hide, and §7.26 found 84.7 %
+    // of the frame sitting INSIDE glDrawElements, i.e. in vitaGL's command submission. Overlapping
+    // that would need a second GL command buffer, a much larger change than this one, and it cannot
+    // be validated on the host at all. Decode is the only cheaply-overlappable share, which is what
+    // this worker takes.
     // TWO SWITCHES, because the two places this runs have different affordances.
     //
     // On the HOST there is a shell, so an env var is the natural control. Presence is not the question,
